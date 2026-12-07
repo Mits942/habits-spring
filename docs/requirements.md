@@ -76,7 +76,7 @@ Elfogadási feltételek:
 Fejlesztőként / kipróbálóként szeretnék egy előre feltöltött tesztfelhasználóval belépni, hogy regisztráció nélkül is kipróbálhassam az MVP-t.
 
 Elfogadási feltételek:
-- Az adatbázisban Flyway migráció hoz létre egy tesztfelhasználót (e-mail + BCrypt jelszó).
+- Az adatbázisban Liquibase changeset hoz létre egy tesztfelhasználót (e-mail + BCrypt jelszó).
 - A tesztfelhasználó adatai a README-ben szerepelnek.
 
 **2.4 Adatok elkülönítése**
@@ -206,9 +206,15 @@ Elfogadási feltételek:
 
 ### 8. Technikai követelmények (MVP)
 
-- Egyetlen Spring Boot alkalmazás, moduláris felépítéssel: `auth`, `habit`, `report` csomagok. A modulok csak egymás publikus API-ján keresztül kommunikálnak.
+- Egyetlen Spring Boot alkalmazás (moduláris monolit, Spring Modulith a modulhatárokhoz) a fejlesztési útmutató szerinti modulokkal:
+  - `user`: felhasználó, belépés, profil (később regisztráció)
+  - `habit`: szokások létrehozása, szerkesztése, archiválása, goalType
+  - `tracking`: napi teljesítések (HabitEntry)
+  - `stats`: sorozatok, teljesítési arányok, riportok, heatmap
+  - `notification`: emlékeztetők (az MVP-ben még üres, a Később szekcióhoz)
+- Minden modul csak a saját tábláit éri el; más modul adatára ID-val hivatkozik, és a publikus API-ján vagy eseményeken (pl. `HabitCompletedEvent`) keresztül kommunikál.
 - Adatbázis: PostgreSQL.
-- Séma és kezdőadatok (goalType értékek, tesztfelhasználó): Flyway migrációk.
+- Séma és kezdőadatok (goalType értékek, tesztfelhasználó): Liquibase, modulonként külön changelog, SQL formátumú changesetek.
 - Minden táblában van felhasználói azonosító (vagy a szülő entitáson keresztül kötődik a felhasználóhoz).
 - A goalType számítási logikája stratégia mintával készül (goalType-onként külön osztály/metódus).
 
@@ -247,9 +253,17 @@ Elfogadási feltételek:
 - A védett végpontok a tokent ellenőrzik; lejárt vagy hibás tokennél 401 a válasz.
 
 **L.5 Microservice-ekre bontás**
-Fejlesztőként szeretném a modulokat (auth, habit, report) külön szolgáltatásokra bontani, hogy egymástól függetlenül fejleszthetők és skálázhatók legyenek.
+Fejlesztőként szeretném a modulokat (user, habit, tracking, stats, notification) külön szolgáltatásokra bontani, hogy egymástól függetlenül fejleszthetők és skálázhatók legyenek.
 
 Elfogadási feltételek:
-- Minden szolgáltatásnak saját adatbázis-sémája és Flyway migrációja van.
+- Minden szolgáltatásnak saját adatbázis-sémája és Liquibase changelogja van.
 - A szolgáltatások REST-en és/vagy eseményeken keresztül kommunikálnak; más szolgáltatás tábláit közvetlenül nem érik el.
 - A felhasználói funkciók a bontás után is ugyanúgy működnek.
+
+**L.6 Emlékeztetők**
+Felhasználóként szeretnék emlékeztetőt kapni azokról a szokásokról, amelyeket aznap még nem teljesítettem, hogy ne szakadjon meg a sorozatom.
+
+Elfogadási feltételek:
+- Szokásonként beállítható az emlékeztető időpontja, és ki is kapcsolható.
+- Emlékeztető csak akkor megy ki, ha a szokás aznap esedékes és még nem teljesített.
+- Az emlékeztetőket a `notification` modul küldi, a `tracking` modul eseményei alapján.
