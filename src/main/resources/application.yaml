@@ -1,6 +1,10 @@
 spring:
   application:
     name: habits
+  profiles:
+    # Lokálisan a dev profil az alapértelmezett. Éles környezetben a profilt
+    # a SPRING_PROFILES_ACTIVE változóval kell megadni (5. fázis).
+    default: dev
   jpa:
     open-in-view: false
     hibernate:

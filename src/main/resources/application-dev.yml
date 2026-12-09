@@ -1,0 +1,16 @@
+# Fejlesztői profil: a docker-compose.yml-ben futó PostgreSQL-hez csatlakozik.
+# Előtte:  docker compose up -d
+spring:
+  config:
+    # A projekt gyökerében lévő .env fájl beolvasása (properties formátumként).
+    # optional: ha nincs .env, az alkalmazás akkor is elindul (pl. CI-ban).
+    import: optional:file:.env[.properties]
+  datasource:
+    url: jdbc:postgresql://localhost:${POSTGRES_PORT:5432}/${POSTGRES_DB:habits}
+    username: ${POSTGRES_USER:habits}
+    password: ${POSTGRES_PASSWORD:}
+  docker:
+    compose:
+      # A konténert kézzel indítjuk (docker compose up -d), a kapcsolati adatok
+      # pedig a fenti spring.datasource beállításokból jönnek.
+      enabled: false
