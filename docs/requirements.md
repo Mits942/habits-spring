@@ -232,7 +232,7 @@ Elfogadási feltételek:
   - `notification`: emlékeztetők (az MVP-ben még üres, a Később szekcióhoz)
 - Minden modul csak a saját tábláit éri el; más modul adatára ID-val hivatkozik, és a publikus API-ján vagy eseményeken (pl. `HabitCompletedEvent`) keresztül kommunikál.
 - Adatbázis: PostgreSQL.
-- Séma és kezdőadatok (goalType értékek, tesztfelhasználó): Liquibase, modulonként külön changelog, SQL formátumú changesetek.
+- Séma és kezdőadatok (goalType értékek, tesztfelhasználó): Liquibase, modulonként külön changelog, YAML formátumú changesetek.
 - Minden táblában van felhasználói azonosító (vagy a szülő entitáson keresztül kötődik a felhasználóhoz).
 - A goalType számítási logikája stratégia mintával készül (goalType-onként külön osztály/metódus).
 

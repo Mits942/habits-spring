@@ -6,7 +6,7 @@ Ez a dokumentum a `docs/requirements.md` és a fejlesztési útmutató (`ROADMAP
 
 - **Moduláris monolit:** egyetlen Spring Boot 4 alkalmazás, a modulhatárokat a Spring Modulith ellenőrzi. A microservice-ekre bontás a 7. fázisban jön (`notification`, majd `stats`).
 - **Modulok:** `user`, `habit`, `tracking`, `stats`, `notification`, plusz egy `shared` csomag a közös elemeknek.
-- **Adatbázis:** PostgreSQL, a séma Liquibase-zel, modulonként külön changelog mappában, SQL changesetekkel.
+- **Adatbázis:** PostgreSQL, a séma Liquibase-zel, modulonként külön changelog mappában, YAML changesetekkel (ADR-0002).
 - **Felület:** Thymeleaf oldalak (bal oldali menü, jobb oldali adatpanel), mellette REST API `/api/...` alatt.
 - **Biztonság:** session alapú Spring Security form loginnal, BCrypt jelszóval. JWT csak a microservice-ekre bontáskor.
 
@@ -447,11 +447,12 @@ sequenceDiagram
 ```
 src/main/resources/db/changelog/
 ├── db.changelog-master.yaml
-├── user/          001-app-user.sql, 002-test-user.sql
-├── habit/         001-habit.sql
-├── tracking/      001-habit-entry.sql
-├── stats/         001-habit-streak.sql
-└── notification/  001-notification-setting.sql, 002-notification-log.sql
+├── user/          001-create-app-user.yaml, 002-test-user.yaml (context: dev,test)
+├── habit/         001-create-habit.yaml
+├── tracking/      001-create-habit-entry.yaml
+├── stats/         001-create-habit-streak.yaml
+├── notification/  001-create-notification-setting.yaml, 002-create-notification-log.yaml
+└── shared/        001-create-event-publication.yaml
 ```
 
 - Az ID-k UUID-k, az időbélyegek `timestamptz`, a dátumok `date`.
