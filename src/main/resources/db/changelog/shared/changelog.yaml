@@ -1,0 +1,7 @@
+# shared: közös infrastruktúra táblák (Spring Modulith event publication registry).
+# Új changeset: új fájl ebben a mappában (NNN-leiras.yaml), és egy include ide, a lista végére.
+# A file útvonal teljes (classpath-relatív) marad, mert a Liquibase az útvonalat is
+# a changeset azonosítójába számolja: így a már lefutott changesetek nem futnak le újra.
+databaseChangeLog:
+  - include:
+      file: db/changelog/shared/001-event-publication.yaml

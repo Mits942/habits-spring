@@ -1,0 +1,5 @@
+# stats modul changelogja. Csak a(z) stats modul saját táblái kerülhetnek ide.
+# Új changeset: új fájl ebben a mappában (NNN-leiras.yaml), és egy include ide, a lista végére:
+#   - include:
+#       file: db/changelog/stats/001-....yaml
+databaseChangeLog: []

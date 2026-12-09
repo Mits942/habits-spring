@@ -1,0 +1,5 @@
+# habit modul changelogja. Csak a(z) habit modul saját táblái kerülhetnek ide.
+# Új changeset: új fájl ebben a mappában (NNN-leiras.yaml), és egy include ide, a lista végére:
+#   - include:
+#       file: db/changelog/habit/001-....yaml
+databaseChangeLog: []

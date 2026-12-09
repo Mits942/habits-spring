@@ -1,6 +1,19 @@
 # Liquibase master changelog (ADR-0002: YAML changesetek).
-# Modulonként egy mappa: shared, user, habit, tracking, stats, notification.
-# A modulok changelogjai a saját lépésükben kerülnek ide include-dal.
+#
+# Modulonként egy mappa, és abban egy changelog.yaml, amely a modul
+# changeset-fájljait sorolja fel. Ez a fájl csak a modulok changelogjait
+# include-olja, a külső kulcsok miatt függőségi sorrendben:
+#   shared -> user -> habit -> tracking -> stats -> notification
 databaseChangeLog:
   - include:
-      file: db/changelog/shared/001-event-publication.yaml
+      file: db/changelog/shared/changelog.yaml
+  - include:
+      file: db/changelog/user/changelog.yaml
+  - include:
+      file: db/changelog/habit/changelog.yaml
+  - include:
+      file: db/changelog/tracking/changelog.yaml
+  - include:
+      file: db/changelog/stats/changelog.yaml
+  - include:
+      file: db/changelog/notification/changelog.yaml

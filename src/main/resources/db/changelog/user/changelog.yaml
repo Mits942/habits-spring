@@ -1,0 +1,5 @@
+# user modul changelogja. Csak a(z) user modul saját táblái kerülhetnek ide.
+# Új changeset: új fájl ebben a mappában (NNN-leiras.yaml), és egy include ide, a lista végére:
+#   - include:
+#       file: db/changelog/user/001-....yaml
+databaseChangeLog: []
