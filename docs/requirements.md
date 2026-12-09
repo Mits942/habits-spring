@@ -7,7 +7,7 @@ Ez a dokumentum a szokáskövető (habits) alkalmazás felhasználói történet
 | Fogalom | Jelentés |
 | --- | --- |
 | Szokás (Habit) | Egy követett tevékenység, pl. „Futás”, „Olvasás”, „Max. 2 kávé”. |
-| Teljesítés (HabitEntry) | Egy szokáshoz egy adott napra rögzített érték (pl. 30 perc, 5 km, igen). |
+| Teljesítés (HabitEntry) | Egy szokáshoz egy adott napra rögzített érték (pl. 30 perc, 5 km, igen). Egy szokáshoz egy napon több teljesítés is lehet; a napi teljesítés ezek összege. |
 | goalType | A cél típusa. Meghatározza, hogyan dől el, hogy egy nap vagy hét teljesítettnek számít-e. |
 | Időszak | Egy nap (napi szokásnál) vagy egy naptári hét (heti N alkalmas szokásnál). |
 | Sorozat (streak) | Egymást követő teljesített időszakok száma. |
@@ -18,7 +18,7 @@ Minden goalType saját számítási metódussal rendelkezik, amely egy időszak 
 
 | goalType | Szabály | Példa |
 | --- | --- | --- |
-| `IGEN_NEM` | Teljesített, ha az időszakban van „igen” (érték > 0) bejegyzés. | Meditáltam ma? |
+| `IGEN_NEM` | Teljesített, ha az időszakban van „igen” (érték > 0) bejegyzés. Több bejegyzés is csak egyszeri „igen”-nek számít. A célérték automatikusan 1. | Meditáltam ma? |
 | `MINIMUM` | Teljesített, ha az időszak értékeinek összege ≥ célérték. | Legalább 30 perc olvasás |
 | `MAXIMUM` | Teljesített, ha az időszak értékeinek összege ≤ célérték. Bejegyzés nélküli nap 0-nak számít, tehát teljesített. | Legfeljebb 2 kávé |
 
@@ -93,10 +93,11 @@ Elfogadási feltételek:
 Felhasználóként szeretnék új szokást felvenni, hogy elkezdhessem követni.
 
 Elfogadási feltételek:
-- Mezők: **név** (kötelező), leírás, mértékegység (pl. perc, km), célérték, gyakoriság, goalType, kezdő dátum.
+- Mezők: **név** (kötelező), leírás, ikon, szín, goalType, mértékegység (pl. perc, km), célérték, gyakoriság, kezdő dátum.
+- A létrehozás és a módosítás a jobb oldalon kinyíló űrlapon történik.
 - A gyakoriság lehet: **napi**, **heti N alkalom**, **adott napokon** (pl. hétfő, szerda, péntek).
-- A goalType egy előre feltöltött listából választható (`IGEN_NEM`, `MINIMUM`, `MAXIMUM`).
-- `MINIMUM` és `MAXIMUM` esetén a célérték kötelező és nem negatív; `IGEN_NEM` esetén nem kell megadni.
+- A goalType egy előre feltöltött listából választható (`IGEN_NEM`, `MINIMUM`, `MAXIMUM`); alapértéke `IGEN_NEM`. A gyakoriság alapértéke napi.
+- `MINIMUM` és `MAXIMUM` esetén a mértékegység és a célérték kötelező, a célérték nem negatív; `IGEN_NEM` esetén egyik sem jelenik meg az űrlapon, a célérték automatikusan 1.
 - Heti N alkalomnál N 1 és 7 között van; adott napokon gyakoriságnál legalább egy nap kiválasztandó.
 - A kezdő dátum alapértéke a mai nap.
 - Üres név esetén mentés nem történik, és a mező mellett hibaüzenet jelenik meg.
@@ -106,8 +107,10 @@ Elfogadási feltételek:
 Felhasználóként szeretném a Szokások menüben látni a szokásaimat, hogy áttekintsem őket.
 
 Elfogadási feltételek:
+- A lista csak olvasható és szűrhető (állapot, név).
 - Alapértelmezetten az aktív szokások látszanak; szűrővel az archiváltak is megjeleníthetők.
-- Minden sorban látszik a név, a goalType, a gyakoriság, a célérték mértékegységgel és az aktuális sorozat.
+- Minden sorban látszik az ikon, a szín, a név, a goalType, a gyakoriság, a célérték mértékegységgel és az aktuális sorozat.
+- Soronként gyorsgombok: Szerkesztés (megnyitja az űrlapot), Archiválás, archivált sornál Visszaállítás.
 
 **3.3 Szokás szerkesztése**
 Felhasználóként szeretném módosítani egy szokás adatait, hogy a céljaim változásához igazíthassam.
@@ -122,7 +125,8 @@ Felhasználóként szeretnék egy szokást archiválni törlés helyett, hogy a 
 Elfogadási feltételek:
 - Archivált szokás nem jelenik meg a Ma oldalon, és nem rögzíthető hozzá új teljesítés.
 - Archivált szokás a riportokban és a naplóban továbbra is elérhető.
-- Az archivált szokás visszaállítható aktívvá.
+- Archiváláskor a szokás záró dátuma (`endDate`) automatikusan a mai nap lesz; ez a mező a felületen nem jelenik meg.
+- Az archivált szokás visszaállítható aktívvá; ekkor a záró dátum törlődik.
 - Végleges törlés az MVP-ben nincs.
 
 ### 4. Teljesítések rögzítése (HabitEntry)
@@ -135,20 +139,26 @@ Elfogadási feltételek:
 - `IGEN_NEM` szokásnál egy kattintással (jelölőnégyzet) rögzíthető a teljesítés, újabb kattintással visszavonható.
 - `MINIMUM` / `MAXIMUM` szokásnál értéket lehet beírni a mértékegység feltüntetésével.
 - Minden szokás mellett látszik, hogy a mai nap teljesített-e a goalType szabálya szerint.
+- A ma esedékes szokások üres sorként automatikusan megjelennek, de csak a teljesítés kitöltésekor mentődnek el.
+- A felül lévő szokás-ikonsorból egy szokás újabb sorként hozzáadható a mai naphoz (egy szokásból több sor is lehet egy napon).
+- Minden művelet azonnal mentődik (jelölőnégyzet kattintásra, szöveg- és számmező a mezőből kilépéskor), külön Mentés gomb nincs.
 
 **4.2 Teljesítés rögzítése a Naplóban**
 Felhasználóként szeretnék korábbi napra is teljesítést felvinni vagy javítani, hogy ha elfelejtettem bejelölni, pótolhassam.
 
 Elfogadási feltételek:
 - Mezők: szokás, dátum, érték, megjegyzés.
-- A Napló dátum szerint csökkenő sorrendben listázza a teljesítéseket, szokásra és időszakra szűrhetően.
-- Teljesítés szerkeszthető és törölhető.
+- A Napló dátum szerint csökkenő sorrendben listázza a teljesítéseket, szokásra és időszakra (ma, utolsó 7 nap, utolsó 30 nap, egyedi) szűrhetően.
+- Teljesítés szerkeszthető (a dátuma is) és törölhető.
+- A törlés logikai (soft delete): törlés után rövid ideig „Visszavonás” lehetőség jelenik meg.
+- Szűrővel a törölt sorok is megjeleníthetők, és ezeken Visszaállítás gomb van.
+- A törölt teljesítések a sorozatokba és a riportokba nem számítanak bele.
 
 **4.3 Validáció**
 Felhasználóként szeretném, hogy az alkalmazás ne engedjen hibás adatot rögzíteni, hogy a riportjaim megbízhatóak legyenek.
 
 Elfogadási feltételek:
-- **Jövőbeli dátum** nem rögzíthető (sem a felületen, sem az API-n keresztül).
+- **Jövőbeli dátum** nem rögzíthető (sem a felületen, sem az API-n keresztül). A „ma” a felhasználó időzónája szerint értendő.
 - Az **érték nem lehet negatív**.
 - A szokás kezdő dátuma előtti napra nem rögzíthető teljesítés.
 - Hibás adatnál érthető, magyar nyelvű hibaüzenet jelenik meg a mező mellett; API-nál 400-as válasz mezőszintű hibalistával.
@@ -201,8 +211,16 @@ Elfogadási feltételek:
 Felhasználóként szeretném a Profil menüben látni az adataimat, hogy tudjam, melyik fiókkal vagyok belépve.
 
 Elfogadási feltételek:
-- Látszik az e-mail cím és a megjelenített név.
+- Látszik az e-mail cím, a megjelenített név, a fiók állapota (aktív/inaktív), a regisztráció és az utolsó aktivitás időpontja.
 - Innen is elérhető a kilépés.
+
+**7.2 Profil szerkesztése**
+Felhasználóként szeretném megadni az általános adataimat és az időzónámat, hogy a „ma” és az értesítések ideje hozzám igazodjon.
+
+Elfogadási feltételek:
+- Szerkeszthető: megjelenített név, cél, születési dátum (nem jövőbeli), időzóna (alapérték: `Europe/Budapest`). Az időzóna kivételével mind opcionális.
+- Az e-mail cím egyedi, érvényes formátumú, és itt nem módosítható.
+- Inaktív felhasználó nem tud belépni.
 
 ### 8. Technikai követelmények (MVP)
 
@@ -260,10 +278,16 @@ Elfogadási feltételek:
 - A szolgáltatások REST-en és/vagy eseményeken keresztül kommunikálnak; más szolgáltatás tábláit közvetlenül nem érik el.
 - A felhasználói funkciók a bontás után is ugyanúgy működnek.
 
-**L.6 Emlékeztetők**
-Felhasználóként szeretnék emlékeztetőt kapni azokról a szokásokról, amelyeket aznap még nem teljesítettem, hogy ne szakadjon meg a sorozatom.
+**L.6 Emlékeztetők és figyelmeztetések**
+Felhasználóként szeretnék e-mailes emlékeztetőket és figyelmeztetéseket kapni, hogy ne szakadjon meg a sorozatom.
 
 Elfogadási feltételek:
-- Szokásonként beállítható az emlékeztető időpontja, és ki is kapcsolható.
-- Emlékeztető csak akkor megy ki, ha a szokás aznap esedékes és még nem teljesített.
-- Az emlékeztetőket a `notification` modul küldi, a `tracking` modul eseményei alapján.
+- Értesítéstípusok (alapidő a felhasználó időzónája szerint):
+  - reggeli emlékeztető a mai esedékes szokásokról (07:00),
+  - esti figyelmeztetés a ma még nem teljesített szokásokról (20:00),
+  - hét közepi figyelmeztetés (szerda 12:00), ha egy heti N alkalmas szokásnál a még szükséges alkalmak száma több, mint a hétből hátralévő napok fele,
+  - heti összesítő (vasárnap 18:00) a napi és heti elmaradásokról, dicsérettel a teljesítésekért.
+- A Profil oldalon típusonként beállítható, kér-e értesítést, és mikor (időpont, heti típusnál a nap is).
+- Figyelmeztetés csak akkor megy ki, ha van mit jelezni (pl. van nem teljesített esedékes szokás); archivált szokásról nem.
+- Egy értesítéstípus egy napon legfeljebb egyszer megy ki.
+- Az értesítéseket a `notification` modul küldi: ütemezett feladat gyűjti az adatokat, a levélküldés belső eseményen keresztül, aszinkron történik.
