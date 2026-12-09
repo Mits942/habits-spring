@@ -35,11 +35,12 @@ flowchart LR
     notification -->|UserApi| user
     notification -->|StatsApi| stats
     tracking -. HabitEntryChangedEvent .-> stats
-    habit -. HabitArchivedEvent .-> notification
-    notification -. NotificationRequestedEvent .-> notification
+    habit -. HabitChangedEvent .-> stats
+    stats -. StreakChangedEvent .-> notification
+    user -. UserRegisteredEvent .-> notification
 ```
 
-A nyilak iránya: ki hív kit. Folytonos vonal: szinkron API hívás. Szaggatott vonal: esemény. Körkörös függőség nincs (`user` ← `habit` ← `tracking` ← `stats` ← `notification`).
+A nyilak iránya: ki hív kit. Folytonos vonal: szinkron API hívás. Szaggatott vonal: esemény. Körkörös függőség nincs (`user` ← `habit` ← `tracking` ← `stats` ← `notification`). A részleteket a 7. fejezet írja le.
 
 ### Csomagszerkezet
 
@@ -184,6 +185,8 @@ REST:
 
 Végleges törlés az MVP-ben nincs.
 
+Minden létrehozás, módosítás, archiválás és visszaállítás után a modul `HabitChangedEvent`-et publikál (lásd 7. fejezet).
+
 ---
 
 ## 4. tracking modul
@@ -249,7 +252,7 @@ Minden mentés, módosítás, törlés és visszaállítás után a modul `Habit
 
 ## 5. stats modul
 
-**Felelősség:** minden olyan számítás, amit több modul is használ: időszak teljesítettsége, sorozatok, arányok, összesítések, heatmap. Saját táblája az MVP-ben nincs, a `HabitApi` és a `TrackingApi` adataiból számol.
+**Felelősség:** minden olyan számítás, amit több modul is használ: időszak teljesítettsége, sorozatok, arányok, összesítések, heatmap. Az alapadatokat a `HabitApi`-tól és a `TrackingApi`-tól kéri; saját táblája csak a sorozatok gyorsítótára (`habit_streak`).
 
 ### Belső felépítés
 
@@ -258,7 +261,7 @@ Minden mentés, módosítás, törlés és visszaállítás után a modul `Habit
 - **`CompletionService`:** egy szokás és egy dátumtartomány teljesítettsége időszakonként (teljesített / nem teljesített / nem esedékes / jövőbeli / folyamatban). **Minden riport és a sorozat is ezt használja.**
 - **`StreakCalculator`:** aktuális és leghosszabb sorozat. A folyamatban lévő mai nap (vagy aktuális hét) nem szakítja meg a sorozatot.
 
-Ha később lassú lesz a számítás, a `HabitEntryChangedEvent` alapján gyorsítótárazható (pl. `habit_streak` tábla), de az MVP-ben mindig frissen számolunk.
+A sorozatokat a `stats` egy saját `habit_streak` táblában (`habitId`, `userId`, `currentStreak`, `longestStreak`, `longestFrom`, `longestTo`, `calculatedAt`) tartja. A `HabitEntryChangedEvent` és a `HabitChangedEvent` hatására a `StreakCalculator` újraszámolja az érintett szokás sorát. A listák és az értesítések ebből olvasnak, a riportok (arány, összesítés, heatmap) mindig frissen számolnak.
 
 ### Riportok
 
@@ -350,29 +353,92 @@ Fejlesztés alatt a levelek egy lokális SMTP tesztszerverre (pl. Mailpit a dock
 
 ## 7. Modulközi kommunikáció
 
-### Szinkron hívások
+### 7.1 Alapelvek
 
-| Hívó | Hívott | Mit kér | Miért szinkron |
-| --- | --- | --- | --- |
-| `habit` | `user` | aktuális felhasználó, időzóna | A „ma” és a tulajdonos kell azonnal |
-| `habit` (lista) | `stats` | sorozatok a listához | A felülethez azonnal kell (a felületi controller hívja, nem a habit service) |
-| `tracking` | `habit` | esedékes szokások, archivált-e | Mentés előtti ellenőrzés |
-| `tracking` (felület) | `stats` | napi állapot | A táblázatban azonnal kell |
-| `stats` | `habit`, `tracking` | szokások, bejegyzések | A számítás alapadatai |
-| `notification` | `user`, `stats` | felhasználók, időzóna, elmaradások | Az ütemező adatgyűjtése |
+- **Szinkron hívás** (a másik modul publikus `...Api` interfészén), ha a hívónak **azonnal kell a válasz** a művelet folytatásához vagy a képernyőhöz.
+- **Esemény**, ha a küldőnek **elég, hogy megtörtént**, és nem érdekli, ki és mikor reagál rá. A küldő nem ismeri a fogadóit.
+- A függőség iránya egyirányú: `user` ← `habit` ← `tracking` ← `stats` ← `notification`. Visszafelé (pl. `tracking` → `stats`) csak esemény mehet, hívás nem. Így nincs körkörös függőség.
+- A felületi controllerek több modult is összefoghatnak (pl. a Szokások lista a `stats`-tól kéri a sorozatot). Ezek egy külön `web` csomagba kerülnek, amely minden modul API-ját használhatja, de őt egyik modul sem.
 
-A `habit` és a `tracking` modul **szolgáltatásai** nem hívják a `stats`-ot, csak a felületi controllereik, így nem alakul ki körkörös függőség. (Ha a Modulith ezt is jelzi, a felületi controllerek egy külön `web` csomagba kerülnek.)
+### 7.2 Kommunikációs táblázat
 
-### Események
+| Küldő / hívó | Fogadó / hívott | Mód | Mit | Miért így | Microservice-ekre bontás után |
+| --- | --- | --- | --- | --- | --- |
+| `habit` | `user` | szinkron | `UserApi.getTimeZone` | A „ma” (alapértelmezett kezdő dátum, archiválás napja) azonnal kell | A user ID és az időzóna a JWT-ből jön, hívás nélkül |
+| `tracking` | `habit` | szinkron | `HabitApi.getHabit`, `findDueHabits` | Mentés előtt ellenőrizni kell (saját-e, archivált-e, kezdő dátum), a Ma táblázat üres sorai is ebből jönnek | REST (`RestClient`), timeout + circuit breaker |
+| `tracking` | `user` | szinkron | `UserApi.getTimeZone` | A „jövőbeli dátum” ellenőrzéséhez | JWT |
+| `tracking` | `stats` | esemény | `HabitEntryChangedEvent` | A tracking-nek nem kell megvárnia a sorozat újraszámolását | Broker (`@Externalized`) |
+| `habit` | `stats` | esemény | `HabitChangedEvent` | A szokás szabályainak változása (goalType, célérték, gyakoriság, archiválás) érvényteleníti a számolt sorozatot | Broker |
+| `stats` | `habit` | szinkron | `HabitApi.findHabits` | A számítás alapadatai | REST, vagy a stats saját másolatot tart a `HabitChangedEvent`-ből |
+| `stats` | `tracking` | szinkron | `TrackingApi.findEntries` | A számítás alapadatai | REST, vagy saját másolat a `HabitEntryChangedEvent`-ből |
+| `web` (Szokások lista, Ma oldal) | `stats` | szinkron | `StatsApi.getStreaks`, `getDayStatus` | A képernyőhöz azonnal kell | A gateway vagy a frontend hívja külön |
+| `notification` (ütemező) | `user` | szinkron | `UserApi.findActiveUsers`, időzóna | Kinek és mikor kell küldeni | REST |
+| `notification` (ütemező) | `stats` | szinkron | `StatsApi.findPendingForDay`, `getWeeklyProgress`, `getSummary` | Az értesítés tartalma | REST |
+| `notification` (ütemező) | `notification` (küldő) | esemény, belső | `NotificationRequestedEvent` | A levélküldés lassú és hibázhat, ne tartsa fel az ütemezőt | Marad belső |
 
-| Esemény | Mezők | Küldő | Fogadók | Mire jó |
-| --- | --- | --- | --- | --- |
-| `HabitEntryChangedEvent` | `userId`, `habitId`, `entryId`, `date`, `changeType` (CREATED / UPDATED / DELETED / RESTORED) | `tracking` | `stats` (később cache), `notification` (később azonnali dicséret) | A teljesítés változásáról tud a többi modul. Az útmutató `HabitCompletedEvent`-je ennek része |
-| `HabitArchivedEvent` | `userId`, `habitId`, `endDate` | `habit` | `notification` | Archivált szokásról ne menjen értesítés |
-| `HabitRestoredEvent` | `userId`, `habitId` | `habit` | `notification` | |
-| `NotificationRequestedEvent` | `userId`, `email`, `type`, `forDate`, `payload` | `notification` (ütemező) | `notification` (küldő, aszinkron) | Levélküldés leválasztása |
+### 7.3 Események
 
-Az eseményeket `ApplicationEventPublisher` küldi, a fogadók `@ApplicationModuleListener`-rel fogadják, az event publication registry (JPA) bekapcsolva.
+Az események Java recordok a küldő modul **gyökércsomagjában** (ez a publikus API része), múlt idejű névvel. Csak ID-kat és a fogadóknak szükséges minimális adatot tartalmaznak, entitást soha.
+
+| Esemény | Mezők | Küldő | Fogadók | Mikor keletkezik | Mikor kell |
+| --- | --- | --- | --- | --- | --- |
+| `HabitEntryChangedEvent` | `eventId`, `userId`, `habitId`, `entryId`, `date`, `previousDate` (ha a dátum módosult), `changeType` (`CREATED` / `UPDATED` / `DELETED` / `RESTORED`), `occurredAt` | `tracking` | `stats` | Teljesítés mentése, módosítása, törlése, visszaállítása | MVP |
+| `HabitChangedEvent` | `eventId`, `userId`, `habitId`, `changeType` (`CREATED` / `UPDATED` / `ARCHIVED` / `RESTORED`), `occurredAt` | `habit` | `stats` | Szokás létrehozása, módosítása, archiválása, visszaállítása | MVP |
+| `StreakChangedEvent` | `eventId`, `userId`, `habitId`, `currentStreak`, `longestStreak`, `newRecord`, `occurredAt` | `stats` | `notification` | Ha egy szokás sorozata változott (új rekordnál `newRecord = true`) | Később, opcionális (azonnali dicséret) |
+| `NotificationRequestedEvent` | `eventId`, `userId`, `email`, `type`, `forDate`, `payload` | `notification` (ütemező) | `notification` (küldő) | Ha egy értesítés esedékes és van mit küldeni | L.6 |
+| `UserRegisteredEvent` | `eventId`, `userId`, `email`, `timeZone`, `occurredAt` | `user` | `notification` | Regisztráció után: megerősítő e-mail, alapértelmezett értesítési beállítások | L.1, L.2 |
+| `PasswordResetRequestedEvent` | `eventId`, `userId`, `email`, `resetLink`, `expiresAt` | `user` | `notification` | Elfelejtett jelszó kérésekor | L.3 |
+| `UserDeactivatedEvent` | `eventId`, `userId`, `occurredAt` | `user` | `notification` | Felhasználó inaktívvá tételekor: értesítések leállítása | Később |
+
+Megjegyzések:
+
+- A korábbi `HabitArchivedEvent` és `HabitRestoredEvent` beolvadt a `HabitChangedEvent`-be, mert a szokás módosítása (pl. célérték) ugyanúgy érinti a sorozatot, mint az archiválás.
+- Az útmutató példájában szereplő `HabitCompletedEvent` helyett a `tracking` `HabitEntryChangedEvent`-et küld. A tracking ugyanis nem tudja eldönteni, hogy a szokás teljesült-e: ez a goalType szabályától függ (`MAXIMUM`-nál pl. a bejegyzés nélküli nap is teljesített), és ezt csak a `stats` számolja. A „teljesült-e” információ a `stats`-ból jön tovább (`StreakChangedEvent`).
+- A `NotificationRequestedEvent` a `notification` modulon belül marad, ezért nem modulközi, de a megbízható küldés miatt ugyanazon a mechanizmuson megy.
+
+### 7.4 Folyamatok
+
+**Pipálás a Ma oldalon**
+
+```mermaid
+sequenceDiagram
+    participant UI as Ma oldal
+    participant T as tracking
+    participant H as habit
+    participant S as stats
+    UI->>T: POST /api/entries
+    T->>H: getHabit (saját? archivált?)
+    T->>T: mentés + HabitEntryChangedEvent (egy tranzakcióban)
+    T-->>UI: 201 + mentett sor
+    UI->>S: GET napi állapot, sorozat
+    Note over T,S: commit után, aszinkron
+    T--)S: HabitEntryChangedEvent
+    S->>S: habit_streak frissítése
+```
+
+**Esti figyelmeztetés**
+
+```mermaid
+sequenceDiagram
+    participant J as notification ütemező
+    participant U as user
+    participant S as stats
+    participant M as notification küldő
+    J->>U: findActiveUsers (időzónával)
+    J->>S: findPendingForDay(user, ma)
+    J--)M: NotificationRequestedEvent (ha van elmaradás)
+    M->>M: e-mail küldése, notification_log
+```
+
+### 7.5 Technikai szabályok
+
+- **Küldés:** `ApplicationEventPublisher`-rel, a küldő tranzakcióján belül.
+- **Fogadás:** `@ApplicationModuleListener` (aszinkron, a küldő tranzakciójának sikeres commitja után, saját tranzakcióban). Ha a küldő tranzakciója visszagördül, az esemény nem megy ki.
+- **Nem vész el:** a Spring Modulith event publication registry (JPA, `event_publication` tábla) minden eseményt elment, és a sikertelen feldolgozást újraindításkor újrapróbálja. Ez az outbox minta.
+- **Idempotens fogadók:** ugyanaz az esemény többször is megérkezhet (újrapróbálás). A `stats` mindig újraszámol, nem növel számlálót; a `notification` a `notification_log` egyedi kulcsával szűri a duplikátumot.
+- **Sorrend:** nem garantált, ezért a fogadó nem az esemény adataiból, hanem a forrás API aktuális állapotából számol.
+- **Tesztelés:** `@ApplicationModuleTest` és a Modulith `Scenario` API-ja (`publish(...).andWaitForStateChange(...)`).
+- **Microservice-ekre bontáskor:** az eseményrecordok az `api-contracts` modulba kerülnek, és `@Externalized("habits.tracking.entry-changed")` formában mennek ki a brokerre.
 
 ---
 
@@ -384,7 +450,7 @@ src/main/resources/db/changelog/
 ├── user/          001-app-user.sql, 002-test-user.sql
 ├── habit/         001-habit.sql
 ├── tracking/      001-habit-entry.sql
-├── stats/         (az MVP-ben üres)
+├── stats/         001-habit-streak.sql
 └── notification/  001-notification-setting.sql, 002-notification-log.sql
 ```
 
