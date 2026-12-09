@@ -1,0 +1,17 @@
+# Lokális fejlesztői PostgreSQL.
+# A spring-boot-docker-compose függőség miatt a ./mvnw spring-boot:run magától elindítja,
+# és a kapcsolati adatokat is innen veszi (nem kell spring.datasource beállítás).
+services:
+  postgres:
+    image: 'postgres:18'
+    environment:
+      - 'POSTGRES_DB=habits'
+      - 'POSTGRES_USER=habits'
+      - 'POSTGRES_PASSWORD=habits'
+    ports:
+      - '5432'
+    volumes:
+      - 'habits-pgdata:/var/lib/postgresql'
+
+volumes:
+  habits-pgdata:
