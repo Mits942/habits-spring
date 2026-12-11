@@ -382,7 +382,7 @@ Az események Java recordok a küldő modul **gyökércsomagjában** (ez a publi
 
 | Esemény | Mezők | Küldő | Fogadók | Mikor keletkezik | Mikor kell |
 | --- | --- | --- | --- | --- | --- |
-| `HabitEntryChangedEvent` | `eventId`, `userId`, `habitId`, `entryId`, `date`, `previousDate` (ha a dátum módosult), `changeType` (`CREATED` / `UPDATED` / `DELETED` / `RESTORED`), `occurredAt` | `tracking` | `stats` | Teljesítés mentése, módosítása, törlése, visszaállítása | MVP |
+| `HabitEntryChangedEvent` | `eventId`, `userId`, `habitId`, `entryId`, `date`, `previousDate` (a módosítás előtti nap; ha nem változott, egyenlő a `date`-tel, így soha nem `null`), `changeType` (`CREATED` / `UPDATED` / `DELETED` / `RESTORED`), `occurredAt` | `tracking` | `stats` | Teljesítés mentése, módosítása, törlése, visszaállítása | MVP |
 | `HabitChangedEvent` | `eventId`, `userId`, `habitId`, `changeType` (`CREATED` / `UPDATED` / `ARCHIVED` / `RESTORED`), `occurredAt` | `habit` | `stats` | Szokás létrehozása, módosítása, archiválása, visszaállítása | MVP |
 | `StreakChangedEvent` | `eventId`, `userId`, `habitId`, `currentStreak`, `longestStreak`, `newRecord`, `occurredAt` | `stats` | `notification` | Ha egy szokás sorozata változott (új rekordnál `newRecord = true`) | Később, opcionális (azonnali dicséret) |
 | `NotificationRequestedEvent` | `eventId`, `userId`, `email`, `type`, `forDate`, `payload` | `notification` (ütemező) | `notification` (küldő) | Ha egy értesítés esedékes és van mit küldeni | L.6 |
