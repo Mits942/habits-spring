@@ -134,6 +134,18 @@ class HabitRequestTest {
     }
 
     @Test
+    void emptyOptionalFieldsAreValidAndBecomeNull() {
+        var request = new HabitRequest("Futás", "", " ", "", GoalType.IGEN_NEM, "", null, Frequency.NAPI, null,
+                null, null);
+
+        assertThat(invalidFields(request)).isEmpty();
+        assertThat(request.description()).isNull();
+        assertThat(request.icon()).isNull();
+        assertThat(request.color()).isNull();
+        assertThat(request.unit()).isNull();
+    }
+
+    @Test
     void missingDaysOfWeekBecomesEmptySet() {
         var request = request(GoalType.IGEN_NEM, null, null, Frequency.NAPI, null, null);
 

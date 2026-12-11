@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<!--/* Közös elemek: fej (head) és bal oldali menü. Az oldalak th:replace-szel emelik be őket. */-->
+<html xmlns:th="http://www.thymeleaf.org" lang="hu">
+<head th:fragment="head(title)">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="${title} + ' · ' + #{app.name}">Habits</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<nav th:fragment="sidebar(active)" class="sidebar">
+    <div class="brand" th:text="#{app.name}">Habits</div>
+    <ul class="menu">
+        <!--/* A még el nem készült menüpontok inaktívak. */-->
+        <li><span class="menu-item disabled" th:text="#{menu.today}">Ma</span></li>
+        <li><a class="menu-item" th:classappend="${active == 'habits'} ? 'active'" th:href="@{/habits}"
+               th:text="#{menu.habits}">Szokások</a></li>
+        <li><span class="menu-item disabled" th:text="#{menu.journal}">Napló</span></li>
+        <li><span class="menu-item disabled" th:text="#{menu.reports}">Riportok</span></li>
+        <li><span class="menu-item disabled" th:text="#{menu.profile}">Profil</span></li>
+    </ul>
+    <form class="logout" th:action="@{/logout}" method="post">
+        <button type="submit" class="link-button" th:text="#{menu.logout}">Kilépés</button>
+    </form>
+</nav>
+
+<!--/* Rejtett mezők a Szokások lista szűrőjével, hogy egy POST után ugyanarra a szűrt listára térjünk vissza. */-->
+<th:block th:fragment="listParams">
+    <input type="hidden" name="status" th:value="${params.status}">
+    <input type="hidden" name="q" th:value="${params.q}">
+    <input type="hidden" name="type" th:value="${params.type}">
+</th:block>
+</body>
+</html>

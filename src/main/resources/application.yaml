@@ -15,6 +15,13 @@ spring:
     # messages.properties: angol alapértelmezés, messages_hu.properties: magyar.
     # Ne a szerver (JVM) nyelve döntsön, ha egy kért nyelvhez nincs fájl.
     fallback-to-system-locale: false
+  mvc:
+    format:
+      # Dátumok ISO formátumban (yyyy-MM-dd), ezt küldi a böngésző <input type="date"> mezője.
+      date: iso
+    problemdetails:
+      # REST hibák RFC 9457 ProblemDetail formában (a közös hibakezelő a 18. lépésben bővíti).
+      enabled: true
   web:
     # A felület nyelve rögzítetten magyar, a böngésző Accept-Language fejlécétől függetlenül.
     # Többnyelvűséghez a locale-resolver accept-header-re állítható.

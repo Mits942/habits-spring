@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="hu">
+<head th:replace="~{layout :: head(#{habits.title})}"></head>
+<body>
+<div class="app">
+    <nav th:replace="~{layout :: sidebar('habits')}"></nav>
+
+    <main class="content">
+        <header class="content-header">
+            <h1 th:text="#{habits.title}">Szokások</h1>
+            <a class="button primary"
+               th:href="@{/habits/new(status=${params.status},q=${params.q},type=${params.type})}"
+               th:text="#{habits.new}">Új szokás</a>
+        </header>
+
+        <p class="flash" th:if="${savedName}" th:text="#{habits.saved(${savedName})}">Mentve.</p>
+
+        <!--/* Szűrő: GET kérés, így a szűrt lista címe könyvjelzőzhető. */-->
+        <form class="filters" th:action="@{/habits}" method="get">
+            <label>
+                <span th:text="#{habits.filter.status}">Állapot</span>
+                <select name="status">
+                    <option th:each="s : ${statuses}" th:value="${s}" th:text="#{'habitStatus.' + ${s}}"
+                            th:selected="${s == params.status}">Aktív</option>
+                </select>
+            </label>
+            <label>
+                <span th:text="#{habits.filter.search}">Keresés</span>
+                <input type="search" name="q" th:value="${params.q}" th:placeholder="#{habits.filter.searchHint}">
+            </label>
+            <label>
+                <span th:text="#{habits.field.goalType}">Céltípus</span>
+                <select name="type">
+                    <option value="" th:text="#{habits.filter.allTypes}">Mind</option>
+                    <option th:each="g : ${goalTypes}" th:value="${g}" th:text="#{'goalType.' + ${g}}"
+                            th:selected="${g == params.type}">Igen/nem</option>
+                </select>
+            </label>
+            <button type="submit" class="button" th:text="#{habits.filter.apply}">Szűrés</button>
+        </form>
+
+        <p class="empty" th:if="${#lists.isEmpty(habits)}" th:text="#{habits.empty}">Nincs a szűrésnek megfelelő szokás.</p>
+
+        <table class="habit-table" th:unless="${#lists.isEmpty(habits)}">
+            <thead>
+            <tr>
+                <th></th>
+                <th th:text="#{habits.field.name}">Név</th>
+                <th th:text="#{habits.field.goalType}">Céltípus</th>
+                <th th:text="#{habits.field.frequency}">Gyakoriság</th>
+                <th th:text="#{habits.field.target}">Cél</th>
+                <th></th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="h : ${habits}" th:classappend="${!h.active} ? 'archived'">
+                <td>
+                    <span class="swatch" th:style="${h.color != null} ? 'background-color: ' + ${h.color}"></span>
+                    <span class="icon" th:if="${h.icon}" th:text="${h.icon}">run</span>
+                </td>
+                <td>
+                    <span th:text="${h.name}">Futás</span>
+                    <span class="badge" th:unless="${h.active}" th:text="#{habitStatus.ARCHIVED}">Archivált</span>
+                </td>
+                <td th:text="#{'goalType.' + ${h.goalType}}">Minimum</td>
+                <td>
+                    <th:block th:switch="${h.frequency.name()}">
+                        <span th:case="'HETI_N'" th:text="#{frequency.weekly(${h.targetPerPeriod})}">Hetente 3×</span>
+                        <span th:case="'ADOTT_NAPOKON'">
+                            <th:block th:each="d : ${days}" th:if="${h.daysOfWeek.contains(d)}">
+                                <span class="day" th:text="#{'day.short.' + ${d}}">H</span>
+                            </th:block>
+                        </span>
+                        <span th:case="*" th:text="#{'frequency.' + ${h.frequency}}">Naponta</span>
+                    </th:block>
+                </td>
+                <td class="nowrap">
+                    <span th:if="${h.goalType.quantitative}"
+                          th:text="${h.targetValue.stripTrailingZeros().toPlainString()} + ' ' + ${h.unit}">5 km</span>
+                    <span th:unless="${h.goalType.quantitative}">–</span>
+                </td>
+                <td class="actions">
+                    <a class="button small"
+                       th:href="@{/habits/{id}/edit(id=${h.id},status=${params.status},q=${params.q},type=${params.type})}"
+                       th:text="#{habits.edit}">Szerkesztés</a>
+                    <form th:if="${h.active}" th:action="@{/habits/{id}/archive(id=${h.id})}" method="post">
+                        <th:block th:replace="~{layout :: listParams}"></th:block>
+                        <button type="submit" class="button small" th:text="#{habits.archive}">Archiválás</button>
+                    </form>
+                    <form th:unless="${h.active}" th:action="@{/habits/{id}/restore(id=${h.id})}" method="post">
+                        <th:block th:replace="~{layout :: listParams}"></th:block>
+                        <button type="submit" class="button small" th:text="#{habits.restore}">Visszaállítás</button>
+                    </form>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+    </main>
+
+    <!--/* Jobbról kinyíló panel: csak akkor jelenik meg, ha van szerkesztett űrlap (új vagy meglévő szokás). */-->
+    <aside class="panel" th:if="${form != null}">
+        <form id="habit-form" th:object="${form}" method="post"
+              th:action="${editingId != null} ? @{/habits/{id}(id=${editingId})} : @{/habits}">
+            <th:block th:replace="~{layout :: listParams}"></th:block>
+            <header class="panel-header">
+                <h2 th:text="${editingId != null} ? #{habits.form.editTitle} : #{habits.form.newTitle}">Új szokás</h2>
+                <a class="close" th:href="@{/habits(status=${params.status},q=${params.q},type=${params.type})}"
+                   th:title="#{habits.form.cancel}">×</a>
+            </header>
+
+            <label class="field">
+                <span th:text="#{habits.field.name}">Név</span>
+                <input type="text" th:field="*{name}" maxlength="100" required>
+                <small class="error" th:if="${#fields.hasErrors('name')}" th:errors="*{name}"></small>
+            </label>
+
+            <label class="field">
+                <span th:text="#{habits.field.description}">Leírás</span>
+                <textarea th:field="*{description}" rows="3" maxlength="1000"></textarea>
+                <small class="error" th:if="${#fields.hasErrors('description')}" th:errors="*{description}"></small>
+            </label>
+
+            <div class="field-row">
+                <label class="field">
+                    <span th:text="#{habits.field.icon}">Ikon</span>
+                    <input type="text" th:field="*{icon}" maxlength="50">
+                    <small class="error" th:if="${#fields.hasErrors('icon')}" th:errors="*{icon}"></small>
+                </label>
+                <label class="field">
+                    <span th:text="#{habits.field.color}">Szín</span>
+                    <input type="text" th:field="*{color}" placeholder="#4CAF50" maxlength="7">
+                    <small class="error" th:if="${#fields.hasErrors('color')}" th:errors="*{color}"></small>
+                </label>
+            </div>
+
+            <label class="field">
+                <span th:text="#{habits.field.goalType}">Céltípus</span>
+                <select th:field="*{goalType}" data-toggle="goalType">
+                    <option th:each="g : ${goalTypes}" th:value="${g}" th:text="#{'goalType.' + ${g}}">Igen/nem</option>
+                </select>
+                <small class="error" th:if="${#fields.hasErrors('goalType')}" th:errors="*{goalType}"></small>
+            </label>
+
+            <!--/* Csak MINIMUM / MAXIMUM esetén látszik (habit-form.js). */-->
+            <div class="field-row" data-show-when="goalType" data-values="MINIMUM MAXIMUM">
+                <label class="field">
+                    <span th:text="#{habits.field.targetValue}">Célérték</span>
+                    <input type="number" th:field="*{targetValue}" min="0" step="0.01">
+                    <small class="error" th:if="${#fields.hasErrors('targetValue')}" th:errors="*{targetValue}"></small>
+                    <small class="error" th:if="${#fields.hasErrors('targetValueValid')}"
+                           th:errors="*{targetValueValid}"></small>
+                </label>
+                <label class="field">
+                    <span th:text="#{habits.field.unit}">Mértékegység</span>
+                    <input type="text" th:field="*{unit}" maxlength="20">
+                    <small class="error" th:if="${#fields.hasErrors('unit')}" th:errors="*{unit}"></small>
+                    <small class="error" th:if="${#fields.hasErrors('unitValid')}" th:errors="*{unitValid}"></small>
+                </label>
+            </div>
+
+            <label class="field">
+                <span th:text="#{habits.field.frequency}">Gyakoriság</span>
+                <select th:field="*{frequency}" data-toggle="frequency">
+                    <option th:each="f : ${frequencies}" th:value="${f}" th:text="#{'frequency.' + ${f}}">Naponta</option>
+                </select>
+                <small class="error" th:if="${#fields.hasErrors('frequency')}" th:errors="*{frequency}"></small>
+            </label>
+
+            <label class="field" data-show-when="frequency" data-values="HETI_N">
+                <span th:text="#{habits.field.targetPerPeriod}">Heti alkalom</span>
+                <input type="number" th:field="*{targetPerPeriod}" min="1" max="7">
+                <small class="error" th:if="${#fields.hasErrors('targetPerPeriod')}" th:errors="*{targetPerPeriod}"></small>
+                <small class="error" th:if="${#fields.hasErrors('targetPerPeriodValid')}"
+                       th:errors="*{targetPerPeriodValid}"></small>
+            </label>
+
+            <fieldset class="field" data-show-when="frequency" data-values="ADOTT_NAPOKON">
+                <legend th:text="#{habits.field.daysOfWeek}">Napok</legend>
+                <label class="day-option" th:each="d : ${days}">
+                    <input type="checkbox" th:field="*{daysOfWeek}" th:value="${d}">
+                    <span th:text="#{'day.short.' + ${d}}">H</span>
+                </label>
+                <small class="error" th:if="${#fields.hasErrors('daysOfWeekValid')}" th:errors="*{daysOfWeekValid}"></small>
+            </fieldset>
+
+            <label class="field">
+                <span th:text="#{habits.field.startDate}">Kezdő dátum</span>
+                <input type="date" th:field="*{startDate}">
+                <small class="hint" th:text="#{habits.field.startDateHint}">Üresen hagyva: ma.</small>
+                <small class="error" th:if="${#fields.hasErrors('startDate')}" th:errors="*{startDate}"></small>
+            </label>
+
+            <footer class="panel-footer">
+                <button type="submit" class="button primary" th:text="#{habits.form.save}">Mentés</button>
+                <a class="button" th:href="@{/habits(status=${params.status},q=${params.q},type=${params.type})}"
+                   th:text="#{habits.form.cancel}">Mégse</a>
+            </footer>
+        </form>
+    </aside>
+</div>
+
+<script th:src="@{/js/habit-form.js}"></script>
+</body>
+</html>
