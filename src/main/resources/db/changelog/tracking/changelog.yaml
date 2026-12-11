@@ -2,4 +2,6 @@
 # Új changeset: új fájl ebben a mappában (NNN-leiras.yaml), és egy include ide, a lista végére:
 #   - include:
 #       file: db/changelog/tracking/001-....yaml
-databaseChangeLog: []
+databaseChangeLog:
+  - include:
+      file: db/changelog/tracking/001-create-habit-entry.yaml

@@ -1,0 +1,85 @@
+# habit_entry tábla (docs/architecture.md, 4. fejezet, "Entitás: HabitEntry").
+# A user_id és a habit_id csak ID-s hivatkozás az app_user és a habit táblára: modulhatáron át
+# nincs idegen kulcs (CLAUDE.md 2. modulszabály, ADR-0001), mert a habit a habit modul táblája.
+# Egy szokáshoz egy napon több bejegyzés is lehet, ezért (habit_id, date) nem egyedi.
+# Az időzónafüggő szabályokat (a dátum nem lehet jövőbeli, és nem lehet a szokás startDate-je
+# előtt) a service és a DTO-validáció ellenőrzi; itt csak az egyszerű tartományok vannak.
+databaseChangeLog:
+  - changeSet:
+      id: 001-create-habit-entry
+      author: habits
+      changes:
+        - createTable:
+            tableName: habit_entry
+            columns:
+              - column:
+                  name: id
+                  type: UUID
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: habit_entry_pk
+                    nullable: false
+              # Denormalizálva a gyors szűréshez és az adatelkülönítéshez.
+              - column:
+                  name: user_id
+                  type: UUID
+                  constraints:
+                    nullable: false
+              - column:
+                  name: habit_id
+                  type: UUID
+                  constraints:
+                    nullable: false
+              - column:
+                  name: entry_date
+                  type: DATE
+                  constraints:
+                    nullable: false
+              # IGEN_NEM szokásnál 1 = igen.
+              - column:
+                  name: value
+                  type: NUMERIC(10, 2)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: note
+                  type: VARCHAR(500)
+              - column:
+                  name: created_at
+                  type: TIMESTAMP WITH TIME ZONE
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: TIMESTAMP WITH TIME ZONE
+                  constraints:
+                    nullable: false
+              # Soft delete: ha ki van töltve, a sor törölt.
+              - column:
+                  name: deleted_at
+                  type: TIMESTAMP WITH TIME ZONE
+        - createIndex:
+            tableName: habit_entry
+            indexName: habit_entry_user_id_habit_id_entry_date_idx
+            columns:
+              - column:
+                  name: user_id
+              - column:
+                  name: habit_id
+              - column:
+                  name: entry_date
+        - createIndex:
+            tableName: habit_entry
+            indexName: habit_entry_user_id_entry_date_idx
+            columns:
+              - column:
+                  name: user_id
+              - column:
+                  name: entry_date
+        - sql:
+            dbms: postgresql
+            comment: Egyszerű tartományellenőrzések adatbázis-szinten
+            sql: >
+              ALTER TABLE habit_entry
+                ADD CONSTRAINT habit_entry_value_chk CHECK (value >= 0),
+                ADD CONSTRAINT habit_entry_deleted_at_chk CHECK (deleted_at IS NULL OR deleted_at >= created_at)
