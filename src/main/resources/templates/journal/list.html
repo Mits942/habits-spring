@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="hu">
+<head th:replace="~{layout :: head(#{journal.title})}"></head>
+<body>
+<div class="app">
+    <nav th:replace="~{layout :: sidebar('journal')}"></nav>
+
+    <main class="content" th:with="qs=${params.toQueryString()}">
+        <header class="content-header">
+            <h1 th:text="#{journal.title}">Napló</h1>
+            <span class="period" th:text="${journal.from == journal.to} ? ${journal.from}
+                  : ${journal.from} + ' – ' + ${journal.to}">2026-12-05 – 2026-12-11</span>
+        </header>
+
+        <p class="flash" th:if="${saved}" th:text="#{journal.saved}">Mentve.</p>
+        <!--/* Törlés után rövid ideig visszavonható (soft delete). */-->
+        <form class="flash" th:if="${deletedId}" th:action="@{/journal/{id}/restore(id=${deletedId})}" method="post">
+            <th:block th:replace="~{layout :: journalParams}"></th:block>
+            <span th:text="#{journal.deleted}">A bejegyzés törölve.</span>
+            <button type="submit" class="link-button undo" th:text="#{journal.undo}">Visszavonás</button>
+        </form>
+
+        <!--/* Gyors rögzítés mára: igen/nem szokás egy kattintással, a többi a panelben. */-->
+        <section class="quick-add" th:unless="${#lists.isEmpty(journal.activeHabits())}">
+            <span class="quick-add-label" th:text="#{journal.quickAdd}">Rögzítés mára:</span>
+            <th:block th:each="h : ${journal.activeHabits()}">
+                <form th:if="${h.yesNo()}" th:action="@{/journal}" method="post">
+                    <th:block th:replace="~{layout :: journalParams}"></th:block>
+                    <input type="hidden" name="habitId" th:value="${h.id}">
+                    <input type="hidden" name="value" value="1">
+                    <button type="submit" class="habit-chip" th:title="#{journal.quickAdd.yes}">
+                        <span class="swatch" th:style="${h.color != null} ? 'background-color: ' + ${h.color}"></span>
+                        <span th:text="${h.name}">Meditáció</span>
+                    </button>
+                </form>
+                <a th:unless="${h.yesNo()}" class="habit-chip" th:href="@{/journal/new} + ${qs} + '&habitId=' + ${h.id}">
+                    <span class="swatch" th:style="${h.color != null} ? 'background-color: ' + ${h.color}"></span>
+                    <span th:text="${h.name}">Futás</span>
+                </a>
+            </th:block>
+        </section>
+
+        <nav class="tabs">
+            <a th:each="r : ${ranges}" class="tab"
+               th:classappend="${r == params.range and params.from == null} ? 'active'"
+               th:href="@{/journal(range=${r},habit=${params.habit},deleted=${params.deleted ? true : null})}"
+               th:text="#{'entryRange.' + ${r}}">Hét</a>
+        </nav>
+
+        <!--/* Szűrő: GET kérés, így a szűrt Napló címe könyvjelzőzhető. */-->
+        <form class="filters" th:action="@{/journal}" method="get">
+            <input type="hidden" name="range" th:value="${params.range}">
+            <label>
+                <span th:text="#{journal.filter.from}">Ettől</span>
+                <input type="date" name="from" th:value="${params.from}">
+            </label>
+            <label>
+                <span th:text="#{journal.filter.to}">Eddig</span>
+                <input type="date" name="to" th:value="${params.to}">
+            </label>
+            <label>
+                <span th:text="#{journal.field.habit}">Szokás</span>
+                <select name="habit">
+                    <option value="" th:text="#{journal.filter.allHabits}">Mind</option>
+                    <option th:each="h : ${journal.habits}" th:value="${h.id}" th:text="${h.name}"
+                            th:selected="${h.id == params.habit}">Futás</option>
+                </select>
+            </label>
+            <label class="checkbox">
+                <input type="checkbox" name="deleted" value="true" th:checked="${params.deleted}">
+                <span th:text="#{journal.filter.showDeleted}">Törölt sorok mutatása</span>
+            </label>
+            <button type="submit" class="button" th:text="#{journal.filter.apply}">Szűrés</button>
+        </form>
+
+        <p class="empty" th:if="${#lists.isEmpty(journal.entries) and #lists.isEmpty(journal.dueToday)}"
+           th:text="#{journal.empty}">Nincs bejegyzés az időszakban.</p>
+
+        <table class="habit-table" th:unless="${#lists.isEmpty(journal.entries) and #lists.isEmpty(journal.dueToday)}">
+            <thead>
+            <tr>
+                <th th:text="#{journal.field.date}">Dátum</th>
+                <th th:text="#{journal.field.habit}">Szokás</th>
+                <th th:text="#{journal.field.value}">Érték</th>
+                <th th:text="#{journal.field.note}">Megjegyzés</th>
+                <th></th>
+            </tr>
+            </thead>
+            <tbody>
+            <!--/* A ma esedékes, még üres sorok: csak a felületen léteznek, az adatbázisban nincsenek. */-->
+            <tr th:each="h : ${journal.dueToday}" class="due">
+                <td class="nowrap" th:text="${journal.today}">2026-12-11</td>
+                <td>
+                    <span class="swatch" th:style="${h.color != null} ? 'background-color: ' + ${h.color}"></span>
+                    <span th:text="${h.name}">Futás</span>
+                </td>
+                <td class="muted" th:text="#{journal.notRecorded}">Nincs rögzítve</td>
+                <td></td>
+                <td class="actions">
+                    <form th:if="${h.yesNo()}" th:action="@{/journal}" method="post">
+                        <th:block th:replace="~{layout :: journalParams}"></th:block>
+                        <input type="hidden" name="habitId" th:value="${h.id}">
+                        <input type="hidden" name="value" value="1">
+                        <button type="submit" class="button small" th:text="#{journal.yes}">Igen</button>
+                    </form>
+                    <a th:unless="${h.yesNo()}" class="button small"
+                       th:href="@{/journal/new} + ${qs} + '&habitId=' + ${h.id}" th:text="#{journal.record}">Rögzítés</a>
+                </td>
+            </tr>
+            <tr th:each="row : ${journal.entries}" th:with="e=${row.entry},h=${row.habit}"
+                th:classappend="${e.deleted()} ? 'archived'">
+                <td class="nowrap" th:text="${e.date}">2026-12-10</td>
+                <td>
+                    <span class="swatch" th:style="${h.color != null} ? 'background-color: ' + ${h.color}"></span>
+                    <span th:text="${h.name}">Futás</span>
+                    <span class="badge" th:if="${e.deleted()}" th:text="#{journal.deletedBadge}">Törölt</span>
+                </td>
+                <td class="nowrap">
+                    <span th:if="${h.yesNo()}" th:text="${e.value.signum() > 0} ? #{journal.yes} : #{journal.no}">Igen</span>
+                    <span th:unless="${h.yesNo()}"
+                          th:text="${e.value.stripTrailingZeros().toPlainString()} + ' ' + ${h.unit}">5 km</span>
+                </td>
+                <td th:text="${e.note}">reggel</td>
+                <td class="actions">
+                    <th:block th:unless="${e.deleted()}">
+                        <a class="button small" th:href="@{/journal/{id}/edit(id=${e.id})} + ${qs}"
+                           th:text="#{journal.edit}">Szerkesztés</a>
+                        <form th:action="@{/journal/{id}/delete(id=${e.id})}" method="post">
+                            <th:block th:replace="~{layout :: journalParams}"></th:block>
+                            <button type="submit" class="button small" th:text="#{journal.delete}">Törlés</button>
+                        </form>
+                    </th:block>
+                    <form th:if="${e.deleted()}" th:action="@{/journal/{id}/restore(id=${e.id})}" method="post">
+                        <th:block th:replace="~{layout :: journalParams}"></th:block>
+                        <button type="submit" class="button small" th:text="#{journal.restore}">Visszaállítás</button>
+                    </form>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+    </main>
+
+    <!--/* Jobbról kinyíló panel: új teljesítés vagy meglévő szerkesztése. */-->
+    <aside class="panel" th:if="${form != null and formHabit != null}">
+        <form id="entry-form" th:object="${form}" method="post"
+              th:action="${editingId != null} ? @{/journal/{id}(id=${editingId})} : @{/journal}">
+            <th:block th:replace="~{layout :: journalParams}"></th:block>
+            <input th:if="${editingId == null}" type="hidden" th:field="*{habitId}">
+            <header class="panel-header">
+                <h2 th:text="${editingId != null} ? #{journal.form.editTitle} : #{journal.form.newTitle}">Új teljesítés</h2>
+                <a class="close" th:href="@{/journal} + ${qs}" th:title="#{journal.form.cancel}">×</a>
+            </header>
+            <p class="panel-habit">
+                <span class="swatch" th:style="${formHabit.color != null} ? 'background-color: ' + ${formHabit.color}"></span>
+                <strong th:text="${formHabit.name}">Futás</strong>
+            </p>
+
+            <p class="error" th:if="${#fields.hasGlobalErrors()}" th:each="err : ${#fields.globalErrors()}"
+               th:text="${err}">Hiba</p>
+            <p class="error" th:if="${editingId == null and #fields.hasErrors('habitId')}" th:errors="*{habitId}">Hiba</p>
+
+            <label class="field">
+                <span th:text="#{journal.field.date}">Dátum</span>
+                <input type="date" th:field="*{date}" th:max="${journal.today}">
+                <small class="hint" th:if="${editingId == null}" th:text="#{journal.field.dateHint}">Üresen hagyva: ma.</small>
+                <small class="error" th:if="${#fields.hasErrors('date')}" th:errors="*{date}"></small>
+            </label>
+
+            <label class="field" th:if="${formHabit.yesNo()}">
+                <span th:text="#{journal.field.value}">Érték</span>
+                <select th:field="*{value}">
+                    <option value="1" th:text="#{journal.yes}">Igen</option>
+                    <option value="0" th:text="#{journal.no}">Nem</option>
+                </select>
+                <small class="error" th:if="${#fields.hasErrors('value')}" th:errors="*{value}"></small>
+            </label>
+            <label class="field" th:unless="${formHabit.yesNo()}">
+                <span th:text="#{journal.field.value} + ' (' + ${formHabit.unit} + ')'">Érték (km)</span>
+                <input type="number" th:field="*{value}" min="0" step="0.01" required>
+                <small class="error" th:if="${#fields.hasErrors('value')}" th:errors="*{value}"></small>
+            </label>
+
+            <label class="field">
+                <span th:text="#{journal.field.note}">Megjegyzés</span>
+                <textarea th:field="*{note}" rows="3" maxlength="500"></textarea>
+                <small class="error" th:if="${#fields.hasErrors('note')}" th:errors="*{note}"></small>
+            </label>
+
+            <footer class="panel-footer">
+                <button type="submit" class="button primary" th:text="#{journal.form.save}">Mentés</button>
+                <a class="button" th:href="@{/journal} + ${qs}" th:text="#{journal.form.cancel}">Mégse</a>
+            </footer>
+        </form>
+    </aside>
+</div>
+</body>
+</html>

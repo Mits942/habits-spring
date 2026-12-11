@@ -15,7 +15,8 @@
         <li><span class="menu-item disabled" th:text="#{menu.today}">Ma</span></li>
         <li><a class="menu-item" th:classappend="${active == 'habits'} ? 'active'" th:href="@{/habits}"
                th:text="#{menu.habits}">Szokások</a></li>
-        <li><span class="menu-item disabled" th:text="#{menu.journal}">Napló</span></li>
+        <li><a class="menu-item" th:classappend="${active == 'journal'} ? 'active'" th:href="@{/journal}"
+               th:text="#{menu.journal}">Napló</a></li>
         <li><span class="menu-item disabled" th:text="#{menu.reports}">Riportok</span></li>
         <li><span class="menu-item disabled" th:text="#{menu.profile}">Profil</span></li>
     </ul>
@@ -29,6 +30,15 @@
     <input type="hidden" name="status" th:value="${params.status}">
     <input type="hidden" name="q" th:value="${params.q}">
     <input type="hidden" name="type" th:value="${params.type}">
+</th:block>
+
+<!--/* Rejtett mezők a Napló szűrőjével, hogy egy POST után ugyanarra a szűrt Naplóra térjünk vissza. */-->
+<th:block th:fragment="journalParams">
+    <input type="hidden" name="range" th:value="${params.range}">
+    <input type="hidden" name="from" th:value="${params.from}">
+    <input type="hidden" name="to" th:value="${params.to}">
+    <input type="hidden" name="habit" th:value="${params.habit}">
+    <input type="hidden" name="deleted" th:value="${params.deleted}">
 </th:block>
 </body>
 </html>

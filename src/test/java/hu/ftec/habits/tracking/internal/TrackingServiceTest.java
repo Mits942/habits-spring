@@ -24,6 +24,8 @@ import hu.ftec.habits.habit.Frequency;
 import hu.ftec.habits.habit.GoalType;
 import hu.ftec.habits.habit.HabitApi;
 import hu.ftec.habits.habit.HabitDto;
+import hu.ftec.habits.habit.HabitFilter;
+import hu.ftec.habits.habit.HabitStatus;
 import hu.ftec.habits.shared.BusinessRuleException;
 import hu.ftec.habits.shared.CurrentUser;
 import hu.ftec.habits.shared.NotFoundException;
@@ -32,7 +34,11 @@ import hu.ftec.habits.tracking.HabitEntryChangedEvent.ChangeType;
 import hu.ftec.habits.tracking.HabitEntryDto;
 import hu.ftec.habits.tracking.HabitEntryFilter;
 import hu.ftec.habits.tracking.HabitEntryRequest;
+import hu.ftec.habits.tracking.EntryRange;
 import hu.ftec.habits.tracking.HabitEntryUpdateRequest;
+import hu.ftec.habits.tracking.JournalDto;
+import hu.ftec.habits.tracking.JournalQuery;
+import hu.ftec.habits.tracking.TrackedHabitDto;
 import hu.ftec.habits.user.UserApi;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
@@ -150,6 +156,122 @@ class TrackingServiceTest {
 
             assertThat(result).extracting(HabitEntryDto::habitId).containsOnly(runningId);
             assertThat(result).hasSize(2);
+        }
+    }
+
+    @Nested
+    class GetJournal {
+
+        private static final HabitFilter ALL_HABITS = new HabitFilter(HabitStatus.ALL, null, null);
+
+        private HabitDto running;
+        private HabitDto meditation;
+
+        @BeforeEach
+        void habits() {
+            running = habit(GoalType.MINIMUM, true);
+            meditation = habit(GoalType.IGEN_NEM, true);
+            lenient().when(habitApi.findHabits(ALL_HABITS)).thenReturn(List.of(running, meditation));
+            lenient().when(habitApi.findDueHabits(USER_ID, TODAY_IN_BUDAPEST)).thenReturn(List.of(running, meditation));
+        }
+
+        @Test
+        void rangeEndsTodayInUsersTimeZone() {
+            when(entryRepository.findAllEntries(USER_ID, TODAY_IN_BUDAPEST.minusDays(6), TODAY_IN_BUDAPEST))
+                    .thenReturn(List.of());
+
+            JournalDto journal = trackingService.getJournal(JournalQuery.of(EntryRange.WEEK));
+
+            assertThat(journal.from()).isEqualTo(TODAY_IN_BUDAPEST.minusDays(6));
+            assertThat(journal.to()).isEqualTo(TODAY_IN_BUDAPEST);
+            assertThat(journal.today()).isEqualTo(TODAY_IN_BUDAPEST);
+        }
+
+        @Test
+        void todayRangeIsOneDay() {
+            when(entryRepository.findAllEntries(USER_ID, TODAY_IN_BUDAPEST, TODAY_IN_BUDAPEST)).thenReturn(List.of());
+
+            JournalDto journal = trackingService.getJournal(JournalQuery.of(EntryRange.TODAY));
+
+            assertThat(journal.from()).isEqualTo(TODAY_IN_BUDAPEST);
+        }
+
+        @Test
+        void entriesCarryHabitData() {
+            HabitEntry entry = entry(running.id(), TODAY_IN_BUDAPEST.minusDays(1), "5");
+            when(entryRepository.findAllEntries(USER_ID, TODAY_IN_BUDAPEST.minusDays(29), TODAY_IN_BUDAPEST))
+                    .thenReturn(List.of(entry));
+
+            JournalDto journal = trackingService.getJournal(JournalQuery.of(EntryRange.MONTH));
+
+            assertThat(journal.entries()).singleElement().satisfies(row -> {
+                assertThat(row.entry().id()).isEqualTo(entry.getId());
+                assertThat(row.habit().name()).isEqualTo("Szokás");
+                assertThat(row.habit().unit()).isEqualTo("lépés");
+            });
+            assertThat(journal.habits()).extracting(TrackedHabitDto::id).containsExactly(running.id(), meditation.id());
+        }
+
+        @Test
+        void dueTodayListsHabitsWithoutTodaysEntry() {
+            when(entryRepository.findAllEntries(USER_ID, TODAY_IN_BUDAPEST, TODAY_IN_BUDAPEST))
+                    .thenReturn(List.of(entry(running.id(), TODAY_IN_BUDAPEST, "5")));
+
+            JournalDto journal = trackingService.getJournal(JournalQuery.of(EntryRange.TODAY));
+
+            assertThat(journal.dueToday()).extracting(TrackedHabitDto::id).containsExactly(meditation.id());
+        }
+
+        @Test
+        void deletedEntryDoesNotCountAsRecorded() {
+            HabitEntry deleted = entry(running.id(), TODAY_IN_BUDAPEST, "5");
+            deleted.delete(NOW);
+            when(entryRepository.findAllEntries(USER_ID, TODAY_IN_BUDAPEST, TODAY_IN_BUDAPEST))
+                    .thenReturn(List.of(deleted));
+
+            JournalDto journal = trackingService.getJournal(
+                    new JournalQuery(EntryRange.TODAY, null, null, null, true));
+
+            assertThat(journal.entries()).extracting(row -> row.entry().deleted()).containsExactly(true);
+            assertThat(journal.dueToday()).extracting(TrackedHabitDto::id)
+                    .containsExactly(running.id(), meditation.id());
+        }
+
+        @Test
+        void habitFilterAppliesToEntriesAndDueToday() {
+            when(entryRepository.findAllEntries(USER_ID, TODAY_IN_BUDAPEST, TODAY_IN_BUDAPEST))
+                    .thenReturn(List.of(entry(running.id(), TODAY_IN_BUDAPEST, "5"),
+                            entry(meditation.id(), TODAY_IN_BUDAPEST, "1")));
+
+            JournalDto journal = trackingService.getJournal(
+                    new JournalQuery(EntryRange.TODAY, null, null, running.id(), false));
+
+            assertThat(journal.entries()).extracting(row -> row.habit().id()).containsOnly(running.id());
+            assertThat(journal.dueToday()).isEmpty();
+        }
+
+        @Test
+        void customPeriodWithoutTodayHasNoDueRows() {
+            LocalDate from = HABIT_START;
+            LocalDate to = HABIT_START.plusDays(3);
+            when(entryRepository.findAllEntries(USER_ID, from, to)).thenReturn(List.of());
+
+            JournalDto journal = trackingService.getJournal(new JournalQuery(null, from, to, null, false));
+
+            assertThat(journal.from()).isEqualTo(from);
+            assertThat(journal.to()).isEqualTo(to);
+            assertThat(journal.dueToday()).isEmpty();
+            verify(habitApi, never()).findDueHabits(any(), any());
+        }
+
+        @Test
+        void entryOfUnknownHabitIsSkipped() {
+            when(entryRepository.findAllEntries(USER_ID, TODAY_IN_BUDAPEST, TODAY_IN_BUDAPEST))
+                    .thenReturn(List.of(entry(UUID.randomUUID(), TODAY_IN_BUDAPEST, "5")));
+
+            JournalDto journal = trackingService.getJournal(JournalQuery.of(EntryRange.TODAY));
+
+            assertThat(journal.entries()).isEmpty();
         }
     }
 
@@ -307,12 +429,11 @@ class TrackingServiceTest {
     @Nested
     class UpdateEntry {
 
-        private HabitDto habit;
         private HabitEntry entry;
 
         @BeforeEach
         void ownEntry() {
-            habit = habit(GoalType.MINIMUM, true);
+            HabitDto habit = habit(GoalType.MINIMUM, true);
             entry = entry(habit.id(), TODAY_IN_BUDAPEST, "5");
             lenient().when(habitApi.getHabit(habit.id())).thenReturn(habit);
             lenient().when(entryRepository.findByIdAndUserId(entry.getId(), USER_ID)).thenReturn(Optional.of(entry));

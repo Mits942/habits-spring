@@ -35,6 +35,14 @@ public interface TrackingApi {
     List<HabitEntryDto> findOwnEntries(HabitEntryFilter filter);
 
     /**
+     * A Ma / Napló képernyő adatai a bejelentkezett felhasználónak: a bejegyzések a szokások adataival, a ma
+     * esedékes, még üres szokások és a szűrőhöz kellő szokáslista.
+     *
+     * @throws IllegalArgumentException ha az egyedi időszak hibás (lásd {@link JournalQuery})
+     */
+    JournalDto getJournal(JournalQuery query);
+
+    /**
      * @return a bejelentkezett felhasználó bejegyzése (a törölt is)
      * @throws hu.ftec.habits.shared.NotFoundException ha nem létezik, vagy nem a felhasználóé
      */

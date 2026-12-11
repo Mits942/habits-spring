@@ -18,8 +18,8 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 /**
- * A {@link HabitEntryRequest}, a {@link HabitEntryUpdateRequest} és a {@link HabitEntryFilter} szabályai,
- * Spring context nélkül.
+ * A {@link HabitEntryRequest}, a {@link HabitEntryUpdateRequest}, a {@link HabitEntryFilter} és a
+ * {@link JournalQuery} szabályai, Spring context nélkül.
  */
 class HabitEntryRequestTest {
 
@@ -117,6 +117,32 @@ class HabitEntryRequestTest {
 
         assertThat(filter.habitId()).isNull();
         assertThat(filter.includeDeleted()).isFalse();
+    }
+
+    @Test
+    void journalQueryDefaultsToWeek() {
+        var query = new JournalQuery(null, null, null, null, false);
+
+        assertThat(query.range()).isEqualTo(EntryRange.WEEK);
+        assertThat(query.customPeriod()).isFalse();
+    }
+
+    @Test
+    void journalQueryNeedsBothEndsOfCustomPeriod() {
+        assertThatThrownBy(() -> new JournalQuery(null, DATE, null, null, false))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new JournalQuery(null, null, DATE, null, false))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void journalQueryRejectsReversedOrTooLongPeriod() {
+        assertThatThrownBy(() -> new JournalQuery(null, DATE, DATE.minusDays(1), null, false))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new JournalQuery(null, DATE.minusDays(JournalQuery.MAX_DAYS), DATE, null, false))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThat(new JournalQuery(null, DATE.minusDays(JournalQuery.MAX_DAYS - 1), DATE, null, false)
+                .customPeriod()).isTrue();
     }
 
     private static Set<String> invalidFields(Object request) {

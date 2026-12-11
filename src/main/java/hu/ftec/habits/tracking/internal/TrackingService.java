@@ -5,11 +5,17 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import hu.ftec.habits.habit.GoalType;
 import hu.ftec.habits.habit.HabitApi;
 import hu.ftec.habits.habit.HabitDto;
+import hu.ftec.habits.habit.HabitFilter;
+import hu.ftec.habits.habit.HabitStatus;
 import hu.ftec.habits.shared.BusinessRuleException;
 import hu.ftec.habits.shared.CurrentUser;
 import hu.ftec.habits.shared.NotFoundException;
@@ -19,6 +25,10 @@ import hu.ftec.habits.tracking.HabitEntryDto;
 import hu.ftec.habits.tracking.HabitEntryFilter;
 import hu.ftec.habits.tracking.HabitEntryRequest;
 import hu.ftec.habits.tracking.HabitEntryUpdateRequest;
+import hu.ftec.habits.tracking.JournalDto;
+import hu.ftec.habits.tracking.JournalEntryDto;
+import hu.ftec.habits.tracking.JournalQuery;
+import hu.ftec.habits.tracking.TrackedHabitDto;
 import hu.ftec.habits.tracking.TrackingApi;
 import hu.ftec.habits.user.UserApi;
 import org.slf4j.Logger;
@@ -82,6 +92,56 @@ class TrackingService implements TrackingApi {
                 .filter(entry -> filter.includeDeleted() || !entry.isDeleted())
                 .map(HabitEntryMapper::toDto)
                 .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public JournalDto getJournal(JournalQuery query) {
+        UUID userId = currentUser.id();
+        LocalDate today = today(userId);
+        LocalDate to = query.customPeriod() ? query.to() : today;
+        LocalDate from = query.customPeriod() ? query.from() : today.minusDays(query.range().days() - 1L);
+
+        List<TrackedHabitDto> habits = habitApi.findHabits(new HabitFilter(HabitStatus.ALL, null, null)).stream()
+                .map(TrackingService::toTrackedHabit)
+                .toList();
+        Map<UUID, TrackedHabitDto> habitsById = habits.stream()
+                .collect(Collectors.toMap(TrackedHabitDto::id, Function.identity()));
+
+        List<HabitEntryDto> entries =
+                findOwnEntries(new HabitEntryFilter(from, to, query.habitId(), query.includeDeleted()));
+        // A bejegyzés szokása mindig a felhasználóé; ha mégsem találnánk (pl. közben törölték), a sor kimarad.
+        List<JournalEntryDto> rows = entries.stream()
+                .filter(entry -> habitsById.containsKey(entry.habitId()))
+                .map(entry -> new JournalEntryDto(entry, habitsById.get(entry.habitId())))
+                .toList();
+
+        return new JournalDto(from, to, today, rows, dueWithoutEntry(userId, today, from, to, query, entries),
+                habits);
+    }
+
+    /**
+     * A ma esedékes szokások, amelyekhez még nincs mai, nem törölt bejegyzés. Csak akkor, ha a ma az időszakban van.
+     */
+    private List<TrackedHabitDto> dueWithoutEntry(UUID userId, LocalDate today, LocalDate from, LocalDate to,
+            JournalQuery query, List<HabitEntryDto> entries) {
+        if (today.isBefore(from) || today.isAfter(to)) {
+            return List.of();
+        }
+        Set<UUID> recordedToday = entries.stream()
+                .filter(entry -> entry.date().equals(today) && !entry.deleted())
+                .map(HabitEntryDto::habitId)
+                .collect(Collectors.toSet());
+        return habitApi.findDueHabits(userId, today).stream()
+                .filter(habit -> query.habitId() == null || habit.id().equals(query.habitId()))
+                .filter(habit -> !recordedToday.contains(habit.id()))
+                .map(TrackingService::toTrackedHabit)
+                .toList();
+    }
+
+    private static TrackedHabitDto toTrackedHabit(HabitDto habit) {
+        return new TrackedHabitDto(habit.id(), habit.name(), habit.icon(), habit.color(), habit.goalType(),
+                habit.unit(), habit.active());
     }
 
     @Override

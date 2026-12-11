@@ -86,8 +86,10 @@ input, select, textarea {
 .habit-table th { font-size: .8rem; text-transform: uppercase; color: var(--muted); }
 .habit-table tr.archived td { color: var(--muted); }
 .nowrap { white-space: nowrap; }
-.actions { display: flex; gap: 6px; justify-content: flex-end; }
-.actions form { margin: 0; }
+/* Nem flex: a flex cella megtörné a táblázat sorainak vonalát. */
+.actions { text-align: right; white-space: nowrap; }
+.actions > * { margin-left: 6px; }
+.actions form { display: inline-block; margin: 0 0 0 6px; }
 
 .swatch { display: inline-block; width: 14px; height: 14px; border-radius: 50%; background: var(--border); vertical-align: middle; }
 .icon { margin-left: 6px; font-size: .8rem; color: var(--muted); }
@@ -128,3 +130,31 @@ input, select, textarea {
 .hint { color: var(--muted); }
 .error { color: var(--danger); }
 [hidden] { display: none !important; }
+
+/* Napló */
+.period { color: var(--muted); }
+.muted { color: var(--muted); }
+.quick-add { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 16px; }
+.quick-add form { margin: 0; }
+.quick-add-label { font-size: .85rem; color: var(--muted); }
+.habit-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 12px;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    background: var(--surface);
+    color: var(--text);
+    font: inherit;
+    text-decoration: none;
+    cursor: pointer;
+}
+.habit-chip:hover { border-color: var(--primary); }
+.tabs { display: flex; gap: 4px; margin-bottom: 12px; }
+.tab { padding: 6px 14px; border-radius: 6px; color: var(--text); text-decoration: none; }
+.tab.active { background: var(--primary); color: #fff; }
+.filters .checkbox { flex-direction: row; align-items: center; gap: 6px; padding-bottom: 8px; }
+.habit-table tr.due td { background: #fafbfc; }
+.flash .undo { color: var(--primary); margin-left: 8px; text-decoration: underline; }
+.panel-habit { display: flex; align-items: center; gap: 8px; margin: 12px 0 0; }
