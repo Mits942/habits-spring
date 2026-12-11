@@ -11,6 +11,15 @@ spring:
       ddl-auto: validate
   liquibase:
     change-log: classpath:db/changelog/db.changelog-master.yaml
+  messages:
+    # messages.properties: angol alapértelmezés, messages_hu.properties: magyar.
+    # Ne a szerver (JVM) nyelve döntsön, ha egy kért nyelvhez nincs fájl.
+    fallback-to-system-locale: false
+  web:
+    # A felület nyelve rögzítetten magyar, a böngésző Accept-Language fejlécétől függetlenül.
+    # Többnyelvűséghez a locale-resolver accept-header-re állítható.
+    locale: hu
+    locale-resolver: fixed
 
 management:
   endpoints:

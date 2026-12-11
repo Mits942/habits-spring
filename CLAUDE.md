@@ -109,7 +109,7 @@ hu.ftec.habits.habit
 
 ## Kódstílus
 
-- **Nyelv:** az azonosítók (osztály, metódus, változó, tábla, oszlop) angolul. A domain enum-értékek a dokumentáció szerint maradnak (pl. `IGEN_NEM`, `MINIMUM`, `MAXIMUM`). Kommentek, Javadoc, a felületen megjelenő szövegek és a validációs üzenetek magyarul (`messages_hu.properties`).
+- **Nyelv:** az azonosítók (osztály, metódus, változó, tábla, oszlop) angolul. A domain enum-értékek a dokumentáció szerint maradnak (pl. `IGEN_NEM`, `MINIMUM`, `MAXIMUM`). Kommentek és Javadoc magyarul. A felületi szövegek és a validációs üzenetek kulcsokkal (`{habit.name.notBlank}`) mennek, a szövegek magyarul a `messages_hu.properties`-ben, angolul az alapértelmezett `messages.properties`-ben; minden kulcs mindkét fájlba kerül. A felület nyelve rögzítetten magyar (`spring.web.locale: hu`, `locale-resolver: fixed`).
 - **Lombok nincs.** DTO-hoz és eseményhez `record`, az entitásokhoz kézzel írt (IDE-vel generált) konstruktor, getterek és szándékos nevű módosító metódusok (pl. `archive(...)`) setterek helyett.
 - Java 21: DTO-k, események, értékobjektumok `record`-ként. `var` csak akkor, ha a típus a jobb oldalból egyértelmű.
 - Konstruktoros injektálás, `final` mezőkkel. Mezőinjektálás (`@Autowired` mezőn) tilos.
