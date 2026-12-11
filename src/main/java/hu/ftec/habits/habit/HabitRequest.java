@@ -63,13 +63,22 @@ public record HabitRequest(
 ) {
 
     public HabitRequest {
+        // Az űrlap az üresen hagyott mezőket üres szövegként küldi: a nem kötelező mezőknél ez „nincs megadva”.
+        description = blankToNull(description);
+        icon = blankToNull(icon);
+        color = blankToNull(color);
+        unit = blankToNull(unit);
         daysOfWeek = daysOfWeek == null ? Set.of() : Set.copyOf(daysOfWeek);
+    }
+
+    private static String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value;
     }
 
     /** {@code MINIMUM} / {@code MAXIMUM} esetén kötelező a mértékegység. */
     @AssertTrue(message = "{habit.unit.required}")
     public boolean isUnitValid() {
-        return goalType == null || !goalType.isQuantitative() || (unit != null && !unit.isBlank());
+        return goalType == null || !goalType.isQuantitative() || unit != null;
     }
 
     /** {@code MINIMUM} / {@code MAXIMUM} esetén kötelező a célérték (a nem negatív voltát a mező ellenőrzi). */

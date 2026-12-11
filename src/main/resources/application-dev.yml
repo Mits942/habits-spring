@@ -14,3 +14,6 @@ spring:
       # A konténert kézzel indítjuk (docker compose up -d), a kapcsolati adatok
       # pedig a fenti spring.datasource beállításokból jönnek.
       enabled: false
+  security:
+    user:
+      password: ${SPRING_SECURITY_USER_PASSWORD}
